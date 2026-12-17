@@ -376,8 +376,30 @@
 				)}</a>`
 		);
 
-		// Refresh the form so the new attachment + timeline entry show up
-		setTimeout(() => frm.reload_doc(), 1500);
+		// Refresh the form so the new attachment + timeline entry show up, then
+		// offer the next copy if another request is still Pending for this
+		// signer (e.g. customer copy then warehouse copy). Each copy needs its
+		// own PIN, so the signer confirms every time; the loop ends when no
+		// Pending request is left.
+		setTimeout(() => {
+			frm.reload_doc();
+			offerNextPendingCopy(frm);
+		}, 1500);
+	}
+
+	function offerNextPendingCopy(frm) {
+		frappe.call({
+			method: STATUS_API,
+			args: { doctype: frm.doctype, docname: frm.doc.name },
+			callback(r) {
+				const info = r && r.message;
+				if (!info || !info.can_sign) return;
+				frappe.confirm(
+					__("Another copy of this document is waiting for your signature. Sign it now?"),
+					() => startSigningFlow(frm, info)
+				);
+			},
+		});
 	}
 
 	// ============================================================
