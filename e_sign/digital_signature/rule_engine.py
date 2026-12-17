@@ -14,7 +14,8 @@ def evaluate_on_submit(doc, method):
 	"""Called from doc_events["*"]["on_submit"] hook.
 	Fetch all enabled DSC Rules where target_doctype matches doc.doctype,
 	trigger_event is on_submit. Order by priority ascending.
-	First match wins (MVP). If match found, call create_signing_request().
+	First match wins, except add-on rules (run_with_other_rules) which also
+	create their own signing request. Calls create_signing_request() per match.
 	"""
 	_evaluate_rules(doc, trigger_event="on_submit")
 
@@ -47,7 +48,8 @@ def evaluate_on_change(doc, method):
 
 def _evaluate_rules(doc, trigger_event):
 	"""Core rule evaluation logic. Fetches matching rules, evaluates conditions,
-	and creates a signing request for the first match.
+	and creates a signing request for the first match. After the first match only
+	rules with run_with_other_rules set still run (add-on copies, e.g. a warehouse copy).
 	"""
 	logger = frappe.logger("e_sign")
 	rules = get_matching_rules(doc.doctype, trigger_event)
@@ -61,7 +63,12 @@ def _evaluate_rules(doc, trigger_event):
 		f"(trigger={trigger_event})"
 	)
 
+	matched_any = False
 	for rule in rules:
+		# after the first match, only add-on rules (run_with_other_rules) still run
+		if matched_any and not cint(rule.get("run_with_other_rules")):
+			continue
+
 		if rule.company and rule.company != doc.get("company"):
 			logger.info(
 				f"[DSC] Rule {rule.name} skipped: company mismatch "
@@ -95,7 +102,8 @@ def _evaluate_rules(doc, trigger_event):
 					log_event(req_name, "Template Selected", {
 						"template": rule.signature_template,
 					})
-			return  # First match wins (MVP)
+			matched_any = True
+			continue
 		else:
 			logger.info(
 				f"[DSC] Rule {rule.name} skipped: conditions did not match for "
