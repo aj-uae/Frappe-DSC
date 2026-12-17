@@ -80,15 +80,21 @@ def initiate(doctype, docname, cert_der_b64, signer_lat=None, signer_lng=None, s
 	from e_sign.digital_signature.signing_engine import prepare_pdf_for_signing
 
 	# Find a pending signing request for this document
-	signing_request = frappe.db.get_value(
+	# With add-on rules a document can have several Pending requests. Prefer one
+	# expected to be signed by the current user, then the oldest (primary copy).
+	pending = frappe.get_all(
 		"DSC Signing Request",
 		filters={
 			"source_doctype": doctype,
 			"source_name": docname,
 			"status": "Pending",
 		},
-		fieldname=["name", "profile", "signature_template", "expected_signer_user", "rule"],
-		as_dict=True,
+		fields=["name", "profile", "signature_template", "expected_signer_user", "rule"],
+		order_by="creation asc",
+	)
+	signing_request = next(
+		(r for r in pending if r.expected_signer_user == frappe.session.user),
+		pending[0] if pending else None,
 	)
 
 	if not signing_request:

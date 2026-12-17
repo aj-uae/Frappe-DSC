@@ -46,3 +46,28 @@ class TestDSCRule(FrappeTestCase):
 	def test_plain_rule_after_add_on_still_skipped(self):
 		rules = [_rule("A", 10), _rule("B", 11, add_on=1), _rule("C", 12)]
 		self.assertEqual(self._run(rules), ["A", "B"])
+
+
+class TestPickSignedRequest(FrappeTestCase):
+	def _pick(self, print_format=None):
+		from e_sign.digital_signature import signed_copy
+
+		reqs = [
+			frappe._dict(name="R-WH", signed_file="f-wh", rule="WH", creation=1),
+			frappe._dict(name="R-CU", signed_file="f-cu", rule="CU", creation=2),
+		]
+		rules = {
+			"CU": frappe._dict(print_format="Customer", priority=10),
+			"WH": frappe._dict(print_format="Warehouse", priority=11),
+		}
+		with (
+			patch.object(frappe, "get_all", return_value=reqs),
+			patch.object(frappe.db, "get_value", side_effect=lambda dt, n, f, as_dict=False: rules[n]),
+		):
+			return signed_copy.pick_signed_request("Delivery Note", "DN-T-1", print_format).name
+
+	def test_requested_format_wins(self):
+		self.assertEqual(self._pick("Warehouse"), "R-WH")
+
+	def test_default_is_primary_copy(self):
+		self.assertEqual(self._pick(), "R-CU")

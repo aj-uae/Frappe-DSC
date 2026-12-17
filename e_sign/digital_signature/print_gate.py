@@ -48,16 +48,9 @@ def download_pdf(doctype, name, format=None, doc=None, no_letterhead=0, **kwargs
 			f"You do not have permission to access {doctype} {name}."
 		)
 
-	signed_request = frappe.db.get_value(
-		"DSC Signing Request",
-		filters={
-			"source_doctype": doctype,
-			"source_name": name,
-			"status": "Signed",
-		},
-		fieldname=["name", "signed_file"],
-		as_dict=True,
-	)
+	from e_sign.digital_signature.signed_copy import pick_signed_request
+
+	signed_request = pick_signed_request(doctype, name, print_format=format)
 
 	if signed_request and signed_request.signed_file:
 		file_doc = frappe.get_doc("File", signed_request.signed_file)

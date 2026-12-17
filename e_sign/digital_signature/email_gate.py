@@ -98,15 +98,11 @@ def get_signed_pdf_for_attachment(doctype, docname):
 
 	Returns the File doc if a signed PDF exists, None otherwise.
 	"""
-	signed_file_name = frappe.db.get_value(
-		"DSC Signing Request",
-		filters={
-			"source_doctype": doctype,
-			"source_name": docname,
-			"status": "Signed",
-		},
-		fieldname="signed_file",
-	)
+	from e_sign.digital_signature.signed_copy import pick_signed_request
+
+	# primary (customer) copy: lowest-priority rule
+	signed = pick_signed_request(doctype, docname)
+	signed_file_name = signed.signed_file if signed else None
 
 	if signed_file_name:
 		return frappe.get_doc("File", signed_file_name)
