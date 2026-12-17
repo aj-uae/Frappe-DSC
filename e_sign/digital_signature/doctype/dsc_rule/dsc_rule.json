@@ -8,6 +8,7 @@
   "rule_section",
   "rule_name",
   "priority",
+  "run_with_other_rules",
   "is_enabled",
   "column_break_rule",
   "target_doctype",
@@ -48,6 +49,13 @@
    "in_list_view": 1,
    "label": "Priority",
    "description": "Lower number fires first"
+  },
+  {
+   "default": "0",
+   "fieldname": "run_with_other_rules",
+   "fieldtype": "Check",
+   "label": "Also sign when a higher-priority rule matched",
+   "description": "Tick for an extra copy (e.g. warehouse copy). This rule then makes its own signing request even if another rule already matched."
   },
   {
    "default": "1",
