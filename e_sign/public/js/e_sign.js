@@ -127,12 +127,29 @@
 		);
 
 		if (info.can_sign) {
-			const $btn = frm.add_custom_button(
-				__("Sign with DSC"),
-				() => startSigningFlow(frm, info),
-				__("Digital Signature")
+			// One button per Pending request this user can sign, so each copy
+			// (e.g. customer copy, warehouse copy) has its own button. With a
+			// single request keep the plain "Sign with DSC" label.
+			const mine = (info.signing_requests || []).filter(
+				(r) => r.status === "Pending" && r.expected_signer_user === frappe.session.user
 			);
-			$btn.removeClass("btn-default").addClass("btn-primary");
+			if (mine.length > 1) {
+				mine.forEach((r) => {
+					const $b = frm.add_custom_button(
+						__("Sign: {0}", [r.rule || r.name]),
+						() => startSigningFlow(frm, info, r.name),
+						__("Digital Signature")
+					);
+					$b.removeClass("btn-default").addClass("btn-primary");
+				});
+			} else {
+				const $btn = frm.add_custom_button(
+					__("Sign with DSC"),
+					() => startSigningFlow(frm, info, mine.length ? mine[0].name : null),
+					__("Digital Signature")
+				);
+				$btn.removeClass("btn-default").addClass("btn-primary");
+			}
 		}
 
 		const failed = (info.signing_requests || []).filter((r) => r.status === "Failed");
@@ -149,7 +166,7 @@
 	//                         SIGNING FLOW
 	// ============================================================
 
-	async function startSigningFlow(frm, info) {
+	async function startSigningFlow(frm, info, requestName) {
 		const port = info.agent_port || DEFAULT_AGENT_PORT;
 
 		// Gate 1: is the DSC Bridge installed & running on THIS computer? The
@@ -164,7 +181,7 @@
 		}
 
 		const dialog = buildProgressDialog(frm);
-		const ctx = { signing_request: null };
+		const ctx = { signing_request: null, requested: requestName || null };
 
 		dialog.show();
 		runSigningPipeline(frm, info, port, dialog, ctx).catch((err) => {
@@ -327,6 +344,7 @@
 			doctype: frm.doctype,
 			docname: frm.doc.name,
 			cert_der_b64: certDerB64,
+			signing_request: (ctx && ctx.requested) || null,
 			signer_lat: coords.lat,
 			signer_lng: coords.lng,
 			signer_accuracy_m: coords.accuracy_m,

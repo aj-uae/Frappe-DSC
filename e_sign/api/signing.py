@@ -49,7 +49,7 @@ def _read_uploaded_pdf(file_url):
 
 
 @frappe.whitelist()
-def initiate(doctype, docname, cert_der_b64, signer_lat=None, signer_lng=None, signer_accuracy_m=None):
+def initiate(doctype, docname, cert_der_b64, signer_lat=None, signer_lng=None, signer_accuracy_m=None, signing_request=None):
 	# Frappe form_dict serializes JSON null as empty string. Normalise so the
 	# `is None` checks downstream behave correctly.
 	if signer_lat in ("", "null", "None"):
@@ -92,6 +92,12 @@ def initiate(doctype, docname, cert_der_b64, signer_lat=None, signer_lng=None, s
 		fields=["name", "profile", "signature_template", "expected_signer_user", "rule"],
 		order_by="creation asc",
 	)
+	requested = signing_request
+	if requested:
+		# The signer picked a specific copy (one button per Pending request).
+		pending = [r for r in pending if r.name == requested]
+		if not pending:
+			frappe.throw(f"Signing request {requested} is not pending for {doctype} {docname}")
 	signing_request = next(
 		(r for r in pending if r.expected_signer_user == frappe.session.user),
 		pending[0] if pending else None,
@@ -565,7 +571,7 @@ def get_signing_status(doctype, docname):
 			"source_doctype": doctype,
 			"source_name": docname,
 		},
-		fields=["name", "status", "profile", "expected_signer_user", "signed_on", "signed_file", "modified"],
+		fields=["name", "status", "profile", "rule", "expected_signer_user", "signed_on", "signed_file", "modified"],
 		order_by="creation desc",
 	)
 
